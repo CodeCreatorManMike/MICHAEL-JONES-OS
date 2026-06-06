@@ -39,7 +39,7 @@ function DesktopIcon({
           width={32}
           height={32}
           className="object-contain w-8 h-8"
-          style={{ display: imgError ? "none" : "block" }}
+          style={{ display: imgError ? "none" : "block", imageRendering: "pixelated" }}
           onLoad={() => setImgError(false)}
           onError={() => setImgError(true)}
         />
@@ -64,6 +64,7 @@ type WindowId =
   | "socialMedia";
 
 const LISTEN_NOW_BASE = "/listen_now";
+const MENU_BAR_H = 22;
 
 const EPK_DRIVE_URL =
   "https://drive.google.com/drive/folders/1_-FggCjDR4R0nC3MIeFtH1IT0beVbQvb";
@@ -167,15 +168,22 @@ function MacMenuBar() {
 
   return (
     <div
-      className="flex items-center justify-between px-2 flex-shrink-0 font-pixel text-sm"
+      className="flex items-center justify-between px-2 flex-shrink-0 font-pixel text-sm select-none"
       style={{
         height: 22,
         backgroundColor: "#fff",
-        borderBottom: "2px solid #000",
+        borderBottom: "1px solid #000",
       }}
     >
-      <div className="flex items-center">
+      <div className="flex items-center gap-3">
+        {/* Apple menu */}
+        <span style={{ fontSize: 14, lineHeight: "22px" }}>🍎</span>
         <span className="font-bold">Michael Jones</span>
+        <span className="hidden sm:inline cursor-default" style={{ color: "#000" }}>File</span>
+        <span className="hidden sm:inline cursor-default" style={{ color: "#000" }}>Edit</span>
+        <span className="hidden sm:inline cursor-default" style={{ color: "#000" }}>View</span>
+        <span className="hidden sm:inline cursor-default" style={{ color: "#000" }}>Special</span>
+        <span className="hidden sm:inline cursor-default" style={{ color: "#000" }}>Help</span>
       </div>
       <div className="flex items-center gap-2">
         <img
@@ -194,11 +202,24 @@ function MacMenuBar() {
 }
 
 function MacScrollbar({ vertical }: { vertical: boolean }) {
-  const size = vertical ? SCROLLBAR_WIDTH : "100%";
   const height = vertical ? "100%" : SCROLLBAR_WIDTH;
+  const arrowStyle: React.CSSProperties = {
+    width: 14,
+    height: 14,
+    border: "1px solid #000",
+    backgroundColor: WINDOW_BG,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    fontSize: 8,
+    lineHeight: "14px",
+    userSelect: "none",
+    cursor: "default",
+  };
   return (
     <div
-      className="flex flex-col flex-shrink-0"
+      className={`flex flex-shrink-0 ${vertical ? "flex-col" : "flex-row"}`}
       style={{
         width: vertical ? SCROLLBAR_WIDTH : "auto",
         height,
@@ -207,18 +228,7 @@ function MacScrollbar({ vertical }: { vertical: boolean }) {
         border: "1px solid #000",
       }}
     >
-      <div
-        style={{
-          width: vertical ? 14 : 14,
-          height: vertical ? 14 : 14,
-          border: "1px solid #000",
-          backgroundColor: "#fff",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-        }}
-      />
+      <div style={arrowStyle}>{vertical ? "▲" : "◀"}</div>
       <div
         className="flex-1 flex items-center justify-center"
         style={{
@@ -236,18 +246,7 @@ function MacScrollbar({ vertical }: { vertical: boolean }) {
           }}
         />
       </div>
-      <div
-        style={{
-          width: 14,
-          height: 14,
-          border: "1px solid #000",
-          backgroundColor: "#fff",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-        }}
-      />
+      <div style={arrowStyle}>{vertical ? "▼" : "▶"}</div>
     </div>
   );
 }
@@ -300,9 +299,16 @@ export default function MacDesktop() {
   const openWindow = useCallback((id: WindowId) => {
     setWindows((prev) => {
       const maxZ = Math.max(...prev.map((w) => w.zIndex), 0);
-      return prev.map((w) =>
-        w.id === id ? { ...w, open: true, zIndex: maxZ + 1 } : w
-      );
+      const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
+      const vh = typeof window !== "undefined" ? window.innerHeight : 768;
+      return prev.map((w) => {
+        if (w.id !== id) return w;
+        const width = Math.min(w.width, Math.max(MIN_WIN_W, vw - 8));
+        const height = Math.min(w.height, Math.max(MIN_WIN_H, vh - MENU_BAR_H - 8));
+        const x = Math.max(4, Math.min(w.x, vw - width - 4));
+        const y = Math.max(4 + MENU_BAR_H, Math.min(w.y, vh - height - 4));
+        return { ...w, open: true, zIndex: maxZ + 1, width, height, x, y };
+      });
     });
   }, []);
 
@@ -432,7 +438,6 @@ export default function MacDesktop() {
     };
   }, []);
 
-  const MENU_BAR_H = 22;
   useEffect(() => {
     const pad = 4;
     const clampAll = () => {
@@ -509,9 +514,11 @@ export default function MacDesktop() {
     { id: "epk", label: "EPK", iconFile: "epk_icon", onOpen: openEpkDrive },
   ];
 
+  const maxOpenZ = Math.max(...windows.filter((w) => w.open).map((w) => w.zIndex), 0);
+
   return (
     <div
-      className="fixed inset-0 flex flex-col font-pixel"
+      className="fixed inset-0 flex flex-col font-pixel select-none"
       style={{ backgroundColor: TEAL }}
     >
       <audio
@@ -556,20 +563,24 @@ export default function MacDesktop() {
                 width: w.width,
                 height: w.height,
                 zIndex: w.zIndex,
-                border: "2px solid #000",
+                border: "1px solid #000",
+                boxShadow: "2px 2px 0 0 #000",
                 backgroundColor: WINDOW_BG,
               }}
             >
-              {/* Title bar: must stack above resize layer (z-30) so the close control receives taps on mobile */}
+              {/* Title bar: pinstripes on active window (System 7 authentic) */}
               <div
                 onPointerDown={(e) => handleTitleBarPointerDown(e, w.id)}
-                className="isolate relative z-[60] flex h-[22px] min-h-[44px] flex-shrink-0 cursor-move touch-none select-none sm:min-h-0 sm:h-[22px] items-center justify-center pl-[3rem] pr-2"
+                className="isolate relative z-[60] flex h-[22px] min-h-[44px] flex-shrink-0 cursor-move touch-none select-none sm:min-h-0 sm:h-[22px] items-center justify-center pl-[3rem] pr-[3rem] overflow-hidden"
                 style={{
-                  backgroundColor: TITLEBAR,
+                  background: w.zIndex === maxOpenZ
+                    ? "repeating-linear-gradient(to bottom, #aaa 0px, #aaa 1px, #d8d8d8 1px, #d8d8d8 2px)"
+                    : TITLEBAR,
                   borderBottom: "1px solid #000",
                   touchAction: "none",
                 }}
               >
+                {/* Close box — System 7 style small square, large tap target on mobile */}
                 <button
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}
@@ -581,18 +592,22 @@ export default function MacDesktop() {
                   style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
                   aria-label="Close"
                 >
-                  <svg
-                    width={14}
-                    height={14}
-                    viewBox="0 0 14 14"
-                    className="pointer-events-none overflow-visible"
-                    style={{ imageRendering: "pixelated" }}
-                  >
-                    <line x1={1} y1={1} x2={13} y2={13} stroke="#000" strokeWidth={2} />
-                    <line x1={13} y1={1} x2={1} y2={13} stroke="#000" strokeWidth={2} />
-                  </svg>
+                  <span style={{ width: 11, height: 11, border: "1px solid #000", backgroundColor: "#fff", display: "block", flexShrink: 0 }} />
                 </button>
-                <span className="pointer-events-none text-sm font-bold">{w.title}</span>
+                {/* Window title */}
+                <span
+                  className="pointer-events-none text-sm font-bold truncate"
+                  style={{ color: w.zIndex === maxOpenZ ? "#000" : "#555" }}
+                >
+                  {w.title}
+                </span>
+                {/* Zoom box (visual, top-right — authentic System 7 resize widget) */}
+                <div
+                  className="absolute right-0 top-0 bottom-0 z-[65] flex w-11 cursor-default items-center justify-center sm:right-0.5 sm:w-auto sm:min-w-[22px] sm:px-0.5"
+                  aria-hidden
+                >
+                  <span style={{ width: 11, height: 11, border: "1px solid #000", backgroundColor: "#fff", display: "block", flexShrink: 0 }} />
+                </div>
               </div>
 
               {/* Content */}
